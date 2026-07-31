@@ -1,578 +1,1724 @@
 import React, { useState, useEffect } from 'react';
 import Icon from './Icon.jsx';
+import BrandLogo from './BrandLogo.jsx';
+import NotificationDropdown from './NotificationDropdown.jsx';
+import Footer from './Footer.jsx';
+import TopGovHeader from './TopGovHeader.jsx';
 
-export default function LandingPage({ onLoginClick, triggerToast }) {
+// Smooth Animated Count-Up Number Component
+const AnimatedCounter = ({ target, suffix = "", prefix = "", decimals = 0, isFormatted = false }) => {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let startTimestamp = null;
+    const duration = 2200; // 2.2s smooth cubic ease-out animation
+
+    let animationFrameId;
+
+    const step = (timestamp) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      
+      // Smooth cubic ease-out curve
+      const easeOutProgress = 1 - Math.pow(1 - progress, 3);
+      
+      setCount(easeOutProgress * target);
+
+      if (progress < 1) {
+        animationFrameId = window.requestAnimationFrame(step);
+      }
+    };
+
+    animationFrameId = window.requestAnimationFrame(step);
+    return () => {
+      if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
+    };
+  }, [target]);
+
+  let displayStr = "";
+  if (isFormatted) {
+    displayStr = Math.floor(count).toLocaleString();
+  } else if (decimals > 0) {
+    displayStr = count.toFixed(decimals);
+  } else {
+    displayStr = Math.floor(count).toString();
+  }
+
+  return (
+    <span>
+      {prefix}{displayStr}{suffix}
+    </span>
+  );
+};
+
+export default function LandingPage({
+  isDarkMode: externalIsDarkMode,
+  onToggleTheme,
+  onLoginClick,
+  onAboutClick,
+  onActsClick,
+  onContactClick,
+  onUserManualClick,
+  onNotificationSelect,
+  triggerToast
+}) {
   const [scrolled, setScrolled] = useState(false);
-  
-  // FAQ accordion state
-  const [activeFaq, setActiveFaq] = useState(null);
+  const [activeWhyNode, setActiveWhyNode] = useState(0);
+  const [internalDarkMode, setInternalDarkMode] = useState(() => localStorage.getItem("swasthsetu_landing_dark") !== "false");
+  const isDarkMode = externalIsDarkMode !== undefined ? externalIsDarkMode : internalDarkMode;
 
-  const faqItems = [
-    {
-      q: "What is ArogyaReach and how does it benefit rural healthcare?",
-      a: "ArogyaReach is a smart, AI-enabled logistics platform designed to optimize public healthcare supply lines from district warehouses to remote Primary (PHC) and Community (CHC) Health Centers. It prevents medicine shortages and reduces drug wastage by proactive redistribution."
-    },
-    {
-      q: "How does the offline-first mode work in remote areas with poor internet?",
-      a: "ArogyaReach runs locally using SQLite databases on mobile and web clients. Pharmacists can log drug issues and receive shipments completely offline. The app automatically syncs all records to the AWS cloud PostgreSQL server once network connectivity is restored."
-    },
-    {
-      q: "How does the AI engine predict medicine demand?",
-      a: "The Python-based AI engine analyzes local clinic dispense logs, seasonal disease spikes (such as dengue or malaria spikes during monsoons), and geographic demographic profiles to predict local clinic consumption 3 months in advance."
-    },
-    {
-      q: "How does the system prevent medicine wastage due to expiry?",
-      a: "The platform tracks medicine batch release dates. When medicines approach their expiry, the AI automatically alerts managers and recommends redistributing the stock to nearby high-consumption clinics."
-    },
-    {
-      q: "How does route optimization save costs?",
-      a: "By integrating with the Google Maps API, the system clusters multiple pending indents and plans the most fuel-efficient delivery routes, which decreases total vehicle route costs by approximately 30%."
-    },
-    {
-      q: "How does QR/Barcode scanning ensure supply chain safety?",
-      a: "Every shipment is scanned during packing and receipt. This creates a secure, digital audit trail of dispatch logs and eliminates fake indents or transit leakages."
+  const toggleTheme = () => {
+    if (onToggleTheme) {
+      onToggleTheme();
+    } else {
+      setInternalDarkMode(prev => {
+        const next = !prev;
+        localStorage.setItem("swasthsetu_landing_dark", next ? "true" : "false");
+        return next;
+      });
     }
-  ];
+  };
 
-  // Handle scroll detection for sticky navbar blur
+  // Modals & Dropdown States
+  const [showActsModal, setShowActsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveWhyNode(prev => (prev + 1) % 6);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, []);
+
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 40) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
+      setScrolled(window.scrollY > 40);
     };
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   const handleSmoothScroll = (e, id) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
-
+  const statisticsData = [
+    { label: "Warehouses Connected", target: 33, suffix: " DDW", decimals: 0, isFormatted: false, sub: "District Drug Hubs", icon: "hospital", color: isDarkMode ? "#38BDF8" : "#2563EB" },
+    { label: "PHCs & CHCs Connected", target: 2450, suffix: "+", decimals: 0, isFormatted: true, sub: "Primary Health Facilities", icon: "activity", color: isDarkMode ? "#2DD4BF" : "#14B8A6" },
+    { label: "Orders Delivered", target: 98400, suffix: "+", decimals: 0, isFormatted: true, sub: "Seamless Indent Shipments", icon: "box", color: isDarkMode ? "#34D399" : "#10B981" },
+    { label: "Active Deliveries", target: 142, suffix: " Vans", decimals: 0, isFormatted: false, sub: "Live Telematics In-Transit", icon: "truck", color: isDarkMode ? "#A855F7" : "#7C3AED" },
+    { label: "Inventory Accuracy", target: 99.8, suffix: "%", decimals: 1, isFormatted: false, sub: "Automated Digital Audit", icon: "shield-check", color: isDarkMode ? "#60A5FA" : "#0284C7" },
+    { label: "Delivery Success Rate", target: 99.4, suffix: "%", decimals: 1, isFormatted: false, sub: "SLA On-Time Completion", icon: "check-circle", color: isDarkMode ? "#10B981" : "#059669" }
+  ];
 
   return (
-    <div className="landing-wrapper">
+    <div id="main-content" style={{
+      fontFamily: "'Inter', 'Google Sans', sans-serif",
+      color: isDarkMode ? "#F8FAFC" : "#0F172A",
+      backgroundColor: isDarkMode ? "#06152B" : "#FFFFFF",
+      width: "100%",
+      overflowX: "hidden",
+      transition: "background-color 0.3s ease, color 0.3s ease"
+    }}>
       
-      {/* ------------------ NAVBAR ------------------ */}
-      <header className={`landing-nav ${scrolled ? 'scrolled' : ''}`}>
-        <div className="landing-nav-container">
-          <div className="landing-brand" onClick={(e) => handleSmoothScroll(e, 'home')}>
-            <svg width="34" height="34" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M24 4L4 14V24C4 35 12.3 43.4 24 46C35.7 43.4 44 35 44 24V14L24 4Z" fill="url(#nav-logo-grad)" />
-              <path d="M24 14V34" stroke="white" strokeWidth="5" strokeLinecap="round" />
-              <path d="M14 24H34" stroke="white" strokeWidth="5" strokeLinecap="round" />
-              <defs>
-                <linearGradient id="nav-logo-grad" x1="4" y1="4" x2="44" y2="46" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#2563EB" />
-                  <stop offset="1" stopColor="#16A34A" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <span className="brand-text">ArogyaReach</span>
+      {/* TOP GOVERNMENT OF INDIA ACCESSIBILITY & UTILITY HEADER BAR */}
+      <TopGovHeader
+        isDarkMode={isDarkMode}
+        onToggleTheme={toggleTheme}
+        onAboutClick={onAboutClick}
+        onActsClick={onActsClick}
+        onContactClick={onContactClick}
+        onLoginClick={onLoginClick}
+      />
+
+      {/* TOP GAP BACKDROP BLUR OVERLAY (Blurs any content scrolling above the floating pill) */}
+      <div style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: scrolled ? "20px" : "0px",
+        zIndex: 999,
+        backdropFilter: "blur(24px) saturate(180%)",
+        WebkitBackdropFilter: "blur(24px) saturate(180%)",
+        backgroundColor: scrolled
+          ? (isDarkMode ? "rgba(6, 21, 43, 0.75)" : "rgba(255, 255, 255, 0.75)")
+          : "transparent",
+        transition: "all 0.35s ease",
+        pointerEvents: "none"
+      }} />
+
+      {/* 1. ULTRA-PREMIUM FLOATING GLASSMORPHISM NAVBAR (WITH LIGHT/DARK TOGGLE) */}
+      <header style={{
+        position: "fixed",
+        top: scrolled ? "12px" : "34px",
+        left: scrolled ? "24px" : "0px",
+        right: scrolled ? "24px" : "0px",
+        zIndex: 1000,
+        backgroundColor: scrolled
+          ? (isDarkMode ? "rgba(6, 21, 43, 0.92)" : "rgba(255, 255, 255, 0.92)")
+          : (isDarkMode ? "rgba(6, 21, 43, 0.85)" : "rgba(255, 255, 255, 0.96)"),
+        backdropFilter: "blur(20px) saturate(180%)",
+        WebkitBackdropFilter: "blur(20px) saturate(180%)",
+        border: scrolled
+          ? (isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.12)" : "1.5px solid rgba(226, 232, 240, 0.9)")
+          : (isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid rgba(226, 232, 240, 0.6)"),
+        borderRadius: scrolled ? "24px" : "0px",
+        boxShadow: scrolled
+          ? (isDarkMode ? "0 20px 40px -15px rgba(0, 0, 0, 0.5)" : "0 20px 40px -15px rgba(15, 23, 42, 0.12)")
+          : (isDarkMode ? "0 4px 20px rgba(0, 0, 0, 0.2)" : "0 4px 20px rgba(15, 23, 42, 0.04)"),
+        transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+        height: "76px",
+        display: "flex",
+        alignItems: "center"
+      }}>
+        <div style={{ maxWidth: "100%", width: "100%", padding: "0 32px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          
+          {/* Brand Logo & State Emblem */}
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }} onClick={(e) => handleSmoothScroll(e, 'hero')}>
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "#EFF6FF",
+              padding: "6px 10px",
+              borderRadius: "14px",
+              border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.14)" : "1px solid #DBEAFE"
+            }}>
+              <BrandLogo width={42} height={42} />
+            </div>
+            <div>
+              <div style={{ fontSize: "25px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F172A", letterSpacing: "-0.5px", lineHeight: "1.1" }}>
+                SwasthSetu
+              </div>
+              <div style={{ fontSize: "13px", fontWeight: "700", color: isDarkMode ? "#38BDF8" : "#64748B", letterSpacing: "0.2px" }}>
+                RMSCL • Govt. of Rajasthan Portal
+              </div>
+            </div>
           </div>
 
-          <nav className="landing-nav-menu">
-            <a href="#home" onClick={(e) => handleSmoothScroll(e, 'home')}>Home</a>
-            <a href="#services" onClick={(e) => handleSmoothScroll(e, 'services')}>Services</a>
-            <a href="#why-choose-us" onClick={(e) => handleSmoothScroll(e, 'why-choose-us')}>Why Us</a>
-            <a href="#workflow" onClick={(e) => handleSmoothScroll(e, 'workflow')}>How It Works</a>
+          {/* Simple & Elegant Navigation Links Capsule */}
+          <nav style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#F8FAFC",
+            padding: "6px 12px",
+            borderRadius: "30px",
+            border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.14)" : "1px solid #E2E8F0",
+            boxShadow: isDarkMode ? "inset 0 1px 2px rgba(0, 0, 0, 0.3)" : "inset 0 1px 2px rgba(0, 0, 0, 0.03)"
+          }}>
+            {/* Home Pill */}
+            <a
+              href="#hero"
+              onClick={(e) => handleSmoothScroll(e, 'hero')}
+              style={{
+                fontSize: "16px",
+                fontWeight: "700",
+                color: "#FFFFFF",
+                backgroundColor: "#2563EB",
+                padding: "8px 18px",
+                borderRadius: "20px",
+                textDecoration: "none",
+                boxShadow: "0 2px 8px rgba(37, 99, 235, 0.4)",
+                transition: "all 0.2s ease",
+                flexShrink: 0,
+                cursor: "pointer"
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.04)"}
+              onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
+            >
+              Home
+            </a>
+
+            <a
+              href="#features"
+              onClick={(e) => { e.preventDefault(); if (onAboutClick) onAboutClick(); }}
+              style={{ fontSize: "16px", fontWeight: "600", color: isDarkMode ? "#CBD5E1" : "#334155", padding: "8px 18px", borderRadius: "20px", textDecoration: "none", cursor: "pointer", transition: "color 0.2s" }}
+              onMouseEnter={(e) => e.currentTarget.style.color = isDarkMode ? "#FFFFFF" : "#2563EB"}
+              onMouseLeave={(e) => e.currentTarget.style.color = isDarkMode ? "#CBD5E1" : "#334155"}
+            >
+              About Us
+            </a>
+
+            <a
+              href="#acts"
+              onClick={(e) => { e.preventDefault(); if (onActsClick) onActsClick(); }}
+              style={{ fontSize: "16px", fontWeight: "600", color: isDarkMode ? "#CBD5E1" : "#334155", padding: "8px 18px", borderRadius: "20px", textDecoration: "none", cursor: "pointer", transition: "color 0.2s" }}
+              onMouseEnter={(e) => e.currentTarget.style.color = isDarkMode ? "#FFFFFF" : "#2563EB"}
+              onMouseLeave={(e) => e.currentTarget.style.color = isDarkMode ? "#CBD5E1" : "#334155"}
+            >
+              Acts & Rules
+            </a>
+
+            <NotificationDropdown onSelectCategory={onNotificationSelect} isDarkBg={isDarkMode} />
+
+            <a
+              href="#contact"
+              onClick={(e) => { e.preventDefault(); if (onContactClick) onContactClick(); }}
+              style={{ fontSize: "16px", fontWeight: "600", color: isDarkMode ? "#CBD5E1" : "#334155", padding: "8px 18px", borderRadius: "20px", textDecoration: "none", cursor: "pointer", transition: "color 0.2s" }}
+              onMouseEnter={(e) => e.currentTarget.style.color = isDarkMode ? "#FFFFFF" : "#2563EB"}
+              onMouseLeave={(e) => e.currentTarget.style.color = isDarkMode ? "#CBD5E1" : "#334155"}
+            >
+              Contact Us
+            </a>
+
+            <button
+              onClick={onUserManualClick}
+              style={{ fontSize: "16px", fontWeight: "600", color: isDarkMode ? "#CBD5E1" : "#334155", backgroundColor: "transparent", border: "none", padding: "8px 18px", borderRadius: "20px", cursor: "pointer", transition: "color 0.2s" }}
+              onMouseEnter={(e) => e.currentTarget.style.color = isDarkMode ? "#FFFFFF" : "#2563EB"}
+              onMouseLeave={(e) => e.currentTarget.style.color = isDarkMode ? "#CBD5E1" : "#334155"}
+            >
+              Help
+            </button>
           </nav>
 
-          <div className="landing-nav-actions">
-            <button className="btn-login-flat" onClick={onLoginClick}>Login</button>
-            <button className="btn-started-cta" onClick={onLoginClick}>Get Started</button>
+          {/* Right CTA Action Group + Light/Dark Mode Switcher */}
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            
+            {/* Dynamic Light / Dark Mode Compact Icon Button */}
+            <button
+              onClick={toggleTheme}
+              style={{
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.1)" : "#F1F5F9",
+                color: isDarkMode ? "#FDBA74" : "#1E293B",
+                border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.2)" : "1px solid #CBD5E1",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                boxShadow: isDarkMode ? "0 4px 12px rgba(0, 0, 0, 0.3)" : "0 2px 8px rgba(15, 23, 42, 0.05)",
+                transition: "all 0.25s ease",
+                flexShrink: 0
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = "scale(1.1)";
+                e.currentTarget.style.borderColor = isDarkMode ? "#FDBA74" : "#2563EB";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = "scale(1)";
+                e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.2)" : "#CBD5E1";
+              }}
+              title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              <Icon name={isDarkMode ? "sun" : "moon"} style={{ width: "20px", height: "20px", color: isDarkMode ? "#FDBA74" : "#2563EB" }} />
+            </button>
+
+            <button
+              onClick={onLoginClick}
+              style={{
+                backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "#1E293B",
+                color: "#FFFFFF",
+                border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.16)" : "none",
+                padding: "11px 22px",
+                borderRadius: "20px",
+                fontSize: "16px",
+                fontWeight: "700",
+                cursor: "pointer",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+                transition: "all 0.25s ease"
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = isDarkMode ? "rgba(255, 255, 255, 0.15)" : "#0F172A";
+                e.currentTarget.style.transform = "translateY(-1px)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = isDarkMode ? "rgba(255, 255, 255, 0.08)" : "#1E293B";
+                e.currentTarget.style.transform = "none";
+              }}
+            >
+              Sign In
+            </button>
+
+            <button
+              onClick={onLoginClick}
+              style={{
+                background: "linear-gradient(135deg, #2563EB 0%, #0D9488 100%)",
+                color: "#FFFFFF",
+                border: "none",
+                padding: "11px 24px",
+                borderRadius: "20px",
+                fontSize: "16px",
+                fontWeight: "700",
+                cursor: "pointer",
+                boxShadow: "0 6px 20px rgba(37, 99, 235, 0.35)",
+                transition: "all 0.25s ease"
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = "translateY(-1.5px)";
+                e.currentTarget.style.boxShadow = "0 10px 25px rgba(37, 99, 235, 0.45)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = "none";
+                e.currentTarget.style.boxShadow = "0 6px 20px rgba(37, 99, 235, 0.35)";
+              }}
+            >
+              Sign Up
+            </button>
+
           </div>
+
         </div>
       </header>
 
-      {/* ------------------ SECTION 1: HERO ------------------ */}
-      <section id="home" className="hero-section">
-        <div className="hero-bg-decorations">
-          <div className="floating-bubble bubble-1"><Icon name="pill" /></div>
-          <div className="floating-bubble bubble-2"><Icon name="thermometer-snowflake" /></div>
-          <div className="floating-bubble bubble-3"><Icon name="activity" /></div>
-          <div className="floating-bubble bubble-4"><Icon name="shield-check" /></div>
-        </div>
-
-        <div className="hero-container">
-          <div className="hero-content">
-            <span className="pill-badge-primary">
-              <Icon name="zap" /> AI-Powered Last-Mile Logistics
-            </span>
-            <h1 className="hero-title">
-              Smart Healthcare Logistics for <span>Rural India</span>
-            </h1>
-            <p className="hero-subtitle">
-              ArogyaReach bridges the gap between district warehouses and remote rural clinics. By combining offline-first mobile apps, predictive AI demand forecasting, and optimized vehicle routes, we eliminate medicine shortages and reduce government wastage.
-            </p>
-            <div className="hero-buttons">
-              <button className="btn-started-cta lg" onClick={onLoginClick}>
-                Access Pharmacist Portal <Icon name="arrow-right" />
-              </button>
-              <button className="btn-demo-outline" onClick={() => triggerToast("Proposal Downloaded", "The ArogyaReach full Project Proposal has been prepared successfully.", "success")}>
-                <Icon name="file-text" /> Read Proposal
-              </button>
-            </div>
+      {/* 2. HERO SECTION */}
+      <section id="hero" style={{
+        paddingTop: "150px",
+        paddingBottom: "90px",
+        background: isDarkMode
+          ? "radial-gradient(90% 100% at 50% 0%, #0B192C 0%, #06152B 70%, #030C1B 100%)"
+          : "radial-gradient(90% 100% at 50% 0%, #F0FDFA 0%, #EFF6FF 50%, #FFFFFF 100%)",
+        position: "relative"
+      }}>
+        <div style={{ maxWidth: "100%", width: "100%", padding: "0 40px" }}>
+          
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "48px", alignItems: "center" }}>
             
-            <div className="hero-status-widget">
-              <div className="pulse-dot"></div>
-              <span>National Health Mission (NHM) & Digital India Aligned</span>
-            </div>
-          </div>
+            {/* Left Content */}
+            <div>
 
-          {/* SVG Illustration */}
-          <div className="hero-illustration">
-            <svg viewBox="0 0 600 500" fill="none" xmlns="http://www.w3.org/2000/svg" className="hero-svg">
-              <rect width="600" height="500" rx="30" fill="url(#hero-bg-grad)" />
-              
-              {/* Grid Lines */}
-              <path d="M 0 100 H 600 M 0 200 H 600 M 0 300 H 600 M 0 400 H 600" stroke="#f1f5f9" strokeWidth="1.5" />
-              <path d="M 100 0 V 500 M 200 0 V 500 M 300 0 V 500 M 400 0 V 500 M 500 0 V 500" stroke="#f1f5f9" strokeWidth="1.5" />
-              
-              {/* Drone & Path */}
-              <path d="M 400 100 Q 480 60 520 180" stroke="#2563EB" strokeWidth="3" strokeLinecap="round" strokeDasharray="8 6" className="animated-dash" />
-              <g transform="translate(500, 160)" className="floating-item">
-                <circle cx="20" cy="20" r="16" fill="#eff6ff" stroke="#2563EB" strokeWidth="2" />
-                <path d="M 12 18 H 28 M 20 10 V 26" stroke="#2563EB" strokeWidth="3" />
-                <text x="20" y="44" fontFamily="Inter" fontSize="9" fontWeight="bold" fill="#2563EB" textAnchor="middle">DRONE</text>
-              </g>
-
-              {/* Warehouse Depot */}
-              <g transform="translate(60, 80)">
-                <rect x="0" y="0" width="160" height="120" rx="16" fill="#ffffff" stroke="#cbd5e1" strokeWidth="2" />
-                <rect x="0" y="0" width="160" height="32" rx="16" fill="#2563EB" />
-                <rect x="0" y="16" width="160" height="16" fill="#2563EB" />
-                <circle cx="24" cy="16" r="6" fill="#ffffff" />
-                <text x="44" y="21" fontFamily="Poppins" fontSize="11" fontWeight="bold" fill="#ffffff">DISTRICT DEPOT</text>
-                
-                {/* Micro graphs inside */}
-                <rect x="20" y="48" width="120" height="8" rx="4" fill="#f1f5f9" />
-                <rect x="20" y="48" width="90" height="8" rx="4" fill="#16A34A" />
-                <text x="20" y="72" fontFamily="Inter" fontSize="10" fill="#64748b">Stock Capacity: 75%</text>
-                
-                {/* Package boxes */}
-                <rect x="20" y="85" width="22" height="22" rx="4" fill="#fed7aa" stroke="#f97316" strokeWidth="1.5" />
-                <rect x="48" y="85" width="22" height="22" rx="4" fill="#fed7aa" stroke="#f97316" strokeWidth="1.5" />
-                <rect x="76" y="85" width="22" height="22" rx="4" fill="#fed7aa" stroke="#f97316" strokeWidth="1.5" />
-              </g>
-
-              {/* Delivery Vehicle */}
-              <g transform="translate(80, 290)" className="driving-truck">
-                <ellipse cx="60" cy="55" rx="55" ry="8" fill="#000000" opacity="0.1" />
-                <path d="M 5 15 H 65 V 50 H 5 Z" fill="#ffffff" stroke="#94a3b8" strokeWidth="2" />
-                <path d="M 65 15 H 95 L 110 32 V 50 H 65 Z" fill="#2563EB" />
-                <path d="M 85 20 H 95 L 105 32 H 85 Z" fill="#e0f7fa" />
-                <circle cx="30" cy="50" r="12" fill="#334155" />
-                <circle cx="30" cy="50" r="5" fill="#ffffff" />
-                <circle cx="85" cy="50" r="12" fill="#334155" />
-                <circle cx="85" cy="50" r="5" fill="#ffffff" />
-                <text x="35" y="36" fontFamily="Poppins" fontSize="8" fontWeight="bold" fill="#16A34A">GPS ON</text>
-              </g>
-
-              {/* Hospital Center */}
-              <g transform="translate(360, 240)">
-                <rect x="0" y="0" width="180" height="140" rx="16" fill="#ffffff" stroke="#cbd5e1" strokeWidth="2" />
-                <rect x="0" y="0" width="180" height="32" rx="16" fill="#16A34A" />
-                <rect x="0" y="16" width="180" height="16" fill="#16A34A" />
-                <path d="M 90 6 V 26 M 80 16 H 100" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
-                
-                {/* Stats panel inside */}
-                <rect x="20" y="48" width="140" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" />
-                <text x="30" y="62" fontFamily="Inter" fontSize="10" fontWeight="bold" fill="#1e293b">PHC Kalyanpur</text>
-                <text x="30" y="78" fontFamily="Inter" fontSize="9" fill="#2563EB">Indent: Approved (IND-0012)</text>
-                
-                {/* QR scanning visual */}
-                <g transform="translate(20, 98)">
-                  <rect x="0" y="0" width="24" height="24" rx="4" fill="#ffffff" stroke="#475569" strokeWidth="1.5" />
-                  <path d="M 4 4 H 8 V 8 H 4 Z M 16 4 H 20 V 8 H 16 Z M 4 16 H 8 V 20 H 4 Z" fill="#475569" />
-                  <line x1="-5" y1="12" x2="29" y2="12" stroke="#ef4444" strokeWidth="1.5" className="laser-beam" />
-                  <text x="32" y="16" fontFamily="Inter" fontSize="9" fill="#475569">QR Verified</text>
-                </g>
-              </g>
-
-              {/* Connecting Routes Visual */}
-              <path d="M 220 140 H 280 V 310 H 360" stroke="#10B981" strokeWidth="4" strokeLinecap="round" strokeDasharray="10 8" className="animated-dash" />
-
-              {/* Data Analytics Bubble */}
-              <g transform="translate(280, 20)">
-                <rect x="0" y="0" width="120" height="60" rx="12" fill="#ffffff" stroke="#2563EB" strokeWidth="1.5" />
-                <path d="M 20 40 L 40 20 L 60 30 L 100 10" fill="none" stroke="#2563EB" strokeWidth="2" />
-                <circle cx="100" cy="10" r="4" fill="#ef4444" />
-                <text x="10" y="52" fontFamily="Inter" fontSize="8" fill="#64748b">AI Demand Forecasting</text>
-              </g>
-
-              <defs>
-                <linearGradient id="hero-bg-grad" x1="0" y1="0" x2="600" y2="500" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#f8fafc" />
-                  <stop offset="1" stopColor="#f1f5f9" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------ SECTION: CORE SERVICES ------------------ */}
-      <section id="services" className="solution-section" style={{ backgroundColor: "#ffffff", padding: "80px 0", borderBottom: "1px solid #e2e8f0" }}>
-        <div className="section-container" style={{ maxWidth: "1480px", margin: "0 auto", padding: "0 24px" }}>
-          <div className="section-header" style={{ marginBottom: "50px" }}>
-            <span className="pill-badge-primary">Services Suite</span>
-            <h2>Core Platform Services</h2>
-            <p>Our integrated logistics and analytics services built to resolve last-mile rural drug shortages.</p>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "30px" }} className="services-grid-responsive">
-            
-            {/* Service 1 */}
-            <div style={{ backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", padding: "40px 30px", borderRadius: "20px", transition: "transform 0.2s ease, box-shadow 0.2s ease" }} className="service-card-hover">
-              <div style={{ backgroundColor: "#eff6ff", color: "#2563EB", width: "48px", height: "48px", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "24px" }}>
-                <Icon name="cpu" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>AI Demand Forecasting</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Nightly machine learning runs process local clinic dispense history and seasonal infection trends, forecasting inventory requirements up to 3 months in advance.
-              </p>
-            </div>
-
-            {/* Service 2 */}
-            <div style={{ backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", padding: "40px 30px", borderRadius: "20px", transition: "transform 0.2s ease, box-shadow 0.2s ease" }} className="service-card-hover">
-              <div style={{ backgroundColor: "#f0fdf4", color: "#16A34A", width: "48px", height: "48px", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "24px" }}>
-                <Icon name="wifi-off" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>Offline-First Mobile Sync</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Pharmacists and drivers log stock issues, arrivals, and receipt verifications locally on SQLite databases. Records automatically sync once network returns.
-              </p>
-            </div>
-
-            {/* Service 3 */}
-            <div style={{ backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", padding: "40px 30px", borderRadius: "20px", transition: "transform 0.2s ease, box-shadow 0.2s ease" }} className="service-card-hover">
-              <div style={{ backgroundColor: "#eff6ff", color: "#2563EB", width: "48px", height: "48px", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "24px" }}>
-                <Icon name="route" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>Google Maps Optimization</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Calculates the most efficient multi-stop vehicle delivery routes from district depots to rural PHCs, reducing average travel times by 30% and saving fuel.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-
-
-
-      {/* ------------------ SECTION: WHY CHOOSE US (STRATEGIC COMPARISON) ------------------ */}
-      <section id="why-choose-us" className="why-choose-us-section" style={{ backgroundColor: "#ffffff", padding: "80px 0", borderBottom: "1px solid #e2e8f0" }}>
-        <div className="section-container" style={{ maxWidth: "1480px", margin: "0 auto", padding: "0 24px" }}>
-          <div className="section-header" style={{ marginBottom: "48px", textAlign: "center" }}>
-            <span className="pill-badge-primary">Strategic Advantage</span>
-            <h2>Why Choose ArogyaReach?</h2>
-            <p>Purpose-built logistics features engineered specifically for public healthcare systems in remote areas.</p>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "24px" }}>
-            {/* Card 1 */}
-            <div style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "20px",
-              padding: "32px",
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.02)",
-              transition: "all 0.3s ease",
-              position: "relative",
-              overflow: "hidden"
-            }} className="why-card">
-              <div style={{
-                backgroundColor: "#eff6ff",
-                color: "#2563EB",
-                width: "48px",
-                height: "48px",
-                borderRadius: "12px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: "20px"
+              <h1 style={{
+                fontSize: "60px",
+                fontWeight: "900",
+                lineHeight: "1.15",
+                color: isDarkMode ? "#FFFFFF" : "#0F172A",
+                marginBottom: "24px",
+                letterSpacing: "-1.4px"
               }}>
-                <Icon name="wifi-off" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>Offline-First Sync</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Our application runs continuously in zero-network regions. Data is stored locally and syncs back to AWS cloud servers automatically as soon as internet is detected.
-              </p>
-            </div>
+                Digital Supply Chain &{" "}
+                <span className={isDarkMode ? "hero-gradient-text-dark" : "hero-gradient-text-light"}>
+                  Last-Mile Healthcare
+                </span>
+              </h1>
 
-            {/* Card 2 */}
-            <div style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "20px",
-              padding: "32px",
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.02)",
-              transition: "all 0.3s ease",
-              position: "relative",
-              overflow: "hidden"
-            }} className="why-card">
-              <div style={{
-                backgroundColor: "#f0fdf4",
-                color: "#16A34A",
-                width: "48px",
-                height: "48px",
-                borderRadius: "12px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: "20px"
+              <p style={{
+                fontSize: "21px",
+                lineHeight: "1.65",
+                color: isDarkMode ? "#94A3B8" : "#334155",
+                marginBottom: "40px",
+                fontWeight: "500",
+                maxWidth: "640px"
               }}>
-                <Icon name="activity" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>AI Outbreak Warnings</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Predictive algorithms process local dispense rates to anticipate seasonal dengue, malaria, or viral outbreaks, securing stocks before shortages strike.
+                Intelligent command portal connecting 33 District Warehouses & 2,450+ PHCs with cold-chain telematics and real-time inventory visibility.
               </p>
-            </div>
 
-            {/* Card 3 */}
-            <div style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "20px",
-              padding: "32px",
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.02)",
-              transition: "all 0.3s ease",
-              position: "relative",
-              overflow: "hidden"
-            }} className="why-card">
+              {/* 3 Micro Metrics Cards */}
               <div style={{
-                backgroundColor: "#eff6ff",
-                color: "#2563EB",
-                width: "48px",
-                height: "48px",
-                borderRadius: "12px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: "20px"
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: "16px",
+                borderTop: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.1)" : "1.5px solid #E2E8F0",
+                paddingTop: "28px"
               }}>
-                <Icon name="shield-check" style={{ width: "24px", height: "24px" }} />
-              </div>
-              <h3 style={{ fontFamily: "Poppins", fontSize: "18px", fontWeight: 700, color: "#0f172a", marginBottom: "12px" }}>Anti-Pilferage QR Trail</h3>
-              <p style={{ fontSize: "14px", color: "#64748b", lineHeight: "1.6" }}>
-                Every package is cryptographically locked with barcode verification. Creating an immutable audit record from district dispatch to the remote patient.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------ SECTION 5: HOW IT WORKS (WORKFLOW) ------------------ */}
-      <section id="workflow" className="timeline-section" style={{ backgroundColor: "#f8fafc", borderTop: "1px solid #e2e8f0", borderBottom: "1px solid #e2e8f0" }}>
-        <div className="section-container" style={{ maxWidth: "1480px", margin: "0 auto", padding: "0 24px" }}>
-          <div className="section-header">
-            <span className="pill-badge-primary">System Lifecycle</span>
-            <h2>How ArogyaReach Operates</h2>
-            <p>Review the end-to-end continuous flow from clinic prescription capture to last-mile arrival scan.</p>
-          </div>
-
-          <div className="horizontal-timeline-wrapper">
-            <div className="timeline-scroll-container">
-              <div className="flow-step">
-                <div className="step-number">1</div>
-                <div className="step-icon"><Icon name="edit" /></div>
-                <h4>Prescription Entry</h4>
-                <p>Pharmacists log drug issues offline via mobile or web portal.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">2</div>
-                <div className="step-icon"><Icon name="refresh-cw" /></div>
-                <h4>Auto Cloud Sync</h4>
-                <p>Local SQLite tables upload to AWS PostgreSQL when online.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">3</div>
-                <div className="step-icon"><Icon name="cpu" /></div>
-                <h4>Nightly AI Run</h4>
-                <p>ML models forecast local seasonal spikes (e.g. monsoonal malaria).</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">4</div>
-                <div className="step-icon"><Icon name="bell" /></div>
-                <h4>Smart Replenishment</h4>
-                <p>Automated low stock drafts and expiry warning alerts are sent.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">5</div>
-                <div className="step-icon"><Icon name="clipboard-check" /></div>
-                <h4>Indent Approved</h4>
-                <p>Warehouse reviews and approves the digital indent ticket.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">6</div>
-                <div className="step-icon"><Icon name="barcode" /></div>
-                <h4>QR-Verified Dispatch</h4>
-                <p>Packages are scanned at warehouse gates, locking the chain-of-custody.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">7</div>
-                <div className="step-icon"><Icon name="route" /></div>
-                <h4>Optimized Transit</h4>
-                <p>Driver follows Google Maps optimized route with live GPS ETA.</p>
-              </div>
-              <div className="flow-arrow"><Icon name="chevron-right" /></div>
-
-              <div className="flow-step">
-                <div className="step-number">8</div>
-                <div className="step-icon"><Icon name="shield-check" /></div>
-                <h4>Arrival Receipt</h4>
-                <p>Clinic in-charge scans QR code. Inventory updates instantly.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      {/* ------------------ SECTION: FAQ (ACCORDION) ------------------ */}
-      <section id="faq" className="faq-section" style={{ backgroundColor: "#f8fafc", padding: "80px 0", borderTop: "1px solid #e2e8f0", borderBottom: "1px solid #e2e8f0" }}>
-        <div className="section-container" style={{ maxWidth: "800px", margin: "0 auto", padding: "0 24px" }}>
-          <div className="section-header" style={{ marginBottom: "48px", textAlign: "center" }}>
-            <span className="pill-badge-primary">FAQ</span>
-            <h2>Frequently Asked Questions</h2>
-            <p>Get answers to common questions about the ArogyaReach healthcare supply chain platform.</p>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            {faqItems.map((item, index) => (
-              <div 
-                key={index}
-                style={{ 
-                  backgroundColor: "#ffffff", 
-                  borderRadius: "16px", 
-                  border: "1px solid #e2e8f0", 
-                  overflow: "hidden", 
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.01)",
-                  transition: "all 0.2s ease"
-                }}
-              >
-                <button
-                  onClick={() => setActiveFaq(activeFaq === index ? null : index)}
+                <div
                   style={{
-                    width: "100%",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "24px",
-                    background: "none",
-                    border: "none",
-                    textAlign: "left",
+                    backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#FFFFFF",
+                    padding: "16px 18px",
+                    borderRadius: "16px",
+                    border: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.12)" : "1.5px solid #CBD5E1",
                     cursor: "pointer",
-                    outline: "none"
+                    transition: "all 0.2s ease",
+                    boxShadow: isDarkMode ? "none" : "0 4px 12px rgba(15, 23, 42, 0.04)"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-3px)";
+                    e.currentTarget.style.borderColor = "#2563EB";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "none";
+                    e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.12)" : "#CBD5E1";
                   }}
                 >
-                  <span style={{ fontFamily: "Poppins", fontSize: "16px", fontWeight: 600, color: "#0f172a" }}>
-                    {item.q}
-                  </span>
-                  <div style={{
-                    transform: activeFaq === index ? "rotate(180deg)" : "rotate(0deg)",
-                    transition: "transform 0.2s ease",
-                    color: activeFaq === index ? "#2563EB" : "#64748b"
-                  }}>
-                    <Icon name="chevron-down" />
+                  <div style={{ fontSize: "28px", fontWeight: "900", color: isDarkMode ? "#60A5FA" : "#1D4ED8" }}>
+                    <AnimatedCounter target={33} suffix=" DDW" />
                   </div>
-                </button>
+                  <div style={{ fontSize: "14.5px", fontWeight: "700", color: isDarkMode ? "#CBD5E1" : "#334155", marginTop: "4px" }}>District Drug Hubs</div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#FFFFFF",
+                    padding: "14px 16px",
+                    borderRadius: "16px",
+                    border: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.12)" : "1.5px solid #CBD5E1",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                    boxShadow: isDarkMode ? "none" : "0 4px 12px rgba(15, 23, 42, 0.04)"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-3px)";
+                    e.currentTarget.style.borderColor = "#2DD4BF";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "none";
+                    e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.12)" : "#CBD5E1";
+                  }}
+                >
+                  <div style={{ fontSize: "20px", fontWeight: "900", color: isDarkMode ? "#2DD4BF" : "#0F766E" }}>&lt; 24h SLA</div>
+                  <div style={{ fontSize: "12px", fontWeight: "700", color: isDarkMode ? "#CBD5E1" : "#334155", marginTop: "2px" }}>Guaranteed Delivery</div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#FFFFFF",
+                    padding: "14px 16px",
+                    borderRadius: "16px",
+                    border: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.12)" : "1.5px solid #CBD5E1",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                    boxShadow: isDarkMode ? "none" : "0 4px 12px rgba(15, 23, 42, 0.04)"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-3px)";
+                    e.currentTarget.style.borderColor = "#34D399";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "none";
+                    e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.12)" : "#CBD5E1";
+                  }}
+                >
+                  <div style={{ fontSize: "20px", fontWeight: "900", color: isDarkMode ? "#34D399" : "#047857" }}>
+                    <AnimatedCounter target={99.8} suffix="%" decimals={1} />
+                  </div>
+                  <div style={{ fontSize: "12px", fontWeight: "700", color: isDarkMode ? "#CBD5E1" : "#334155", marginTop: "2px" }}>FEFO Audit Rating</div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Right Visual: Isometric Telematics Vector Diagram */}
+            <div style={{ position: "relative" }}>
+              <div style={{
+                backgroundColor: isDarkMode ? "#0B192C" : "#FFFFFF",
+                borderRadius: "24px",
+                boxShadow: isDarkMode
+                  ? "0 25px 60px -15px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.12)"
+                  : "0 20px 50px -10px rgba(37, 99, 235, 0.15), 0 0 0 1px rgba(226, 232, 240, 0.8)",
+                padding: "24px",
+                position: "relative",
+                overflow: "hidden"
+              }}>
                 
-                {activeFaq === index && (
-                  <div style={{ 
-                    padding: "0 24px 24px 24px", 
-                    fontSize: "14.5px", 
-                    color: "#475569", 
-                    lineHeight: "1.6",
-                    borderTop: "1px solid #f1f5f9"
-                  }}>
-                    {item.a}
+                {/* Visual Header */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #F1F5F9", paddingBottom: "14px", marginBottom: "16px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#EF4444" }}></div>
+                    <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#F59E0B" }}></div>
+                    <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#10B981" }}></div>
+                    <span style={{ fontSize: "12px", fontWeight: "700", color: isDarkMode ? "#CBD5E1" : "#475569", marginLeft: "6px" }}>
+                      Rajasthan Supply Command Topology
+                    </span>
                   </div>
-                )}
+                  <span style={{ fontSize: "11px", fontWeight: "700", backgroundColor: isDarkMode ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5", color: isDarkMode ? "#34D399" : "#059669", padding: "3px 10px", borderRadius: "12px", border: isDarkMode ? "1px solid rgba(16, 185, 129, 0.3)" : "none" }}>
+                    ● Real-Time Feed
+                  </span>
+                </div>
+
+                {/* SVG Visual Diagram */}
+                <svg viewBox="0 0 540 380" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: "100%", height: "auto", display: "block" }}>
+                  <rect width="540" height="380" rx="16" fill={isDarkMode ? "#06152B" : "#F8FAFC"} />
+                  
+                  {/* Grid Lines */}
+                  <path d="M 0 95 H 540 M 0 190 H 540 M 0 285 H 540" stroke={isDarkMode ? "rgba(255, 255, 255, 0.06)" : "#E2E8F0"} strokeWidth="1" strokeDasharray="4 4" />
+                  <path d="M 135 0 V 380 M 270 0 V 380 M 405 0 V 380" stroke={isDarkMode ? "rgba(255, 255, 255, 0.06)" : "#E2E8F0"} strokeWidth="1" strokeDasharray="4 4" />
+
+                  {/* Dynamic CSS Keyframes for Continuous Flowing Line Animation */}
+                  <defs>
+                    <style>{`
+                      @keyframes flowSupplyLine {
+                        0% { stroke-dashoffset: 24; }
+                        100% { stroke-dashoffset: 0; }
+                      }
+                    `}</style>
+                  </defs>
+
+                  {/* Flowing Animated Supply Line Paths */}
+                  <path d="M 175 117 C 200 117, 205 187, 220 187" stroke="#2563EB" strokeWidth="3.5" strokeDasharray="6 6" fill="none" style={{ animation: "flowSupplyLine 1s linear infinite" }} />
+                  <path d="M 360 187 C 375 187, 375 287, 385 287" stroke="#0D9488" strokeWidth="3.5" strokeDasharray="6 6" fill="none" style={{ animation: "flowSupplyLine 1s linear infinite" }} />
+
+                  {/* Continuously Moving Signal Pulse Dots Along Path */}
+                  <g>
+                    <circle r="5" fill="#2563EB">
+                      <animateMotion path="M 175 117 C 200 117, 205 187, 220 187" dur="2.2s" repeatCount="indefinite" />
+                    </circle>
+                    <circle r="8" fill="#3B82F6" opacity="0.4">
+                      <animateMotion path="M 175 117 C 200 117, 205 187, 220 187" dur="2.2s" repeatCount="indefinite" />
+                    </circle>
+                  </g>
+
+                  <g>
+                    <circle r="5" fill="#0D9488">
+                      <animateMotion path="M 360 187 C 375 187, 375 287, 385 287" dur="2.2s" repeatCount="indefinite" stroke="#34D399" />
+                    </circle>
+                    <circle r="8" fill="#14B8A6" opacity="0.4">
+                      <animateMotion path="M 360 187 C 375 187, 375 287, 385 287" dur="2.2s" repeatCount="indefinite" />
+                    </circle>
+                  </g>
+
+                  {/* Warehouse Node */}
+                  <g transform="translate(40, 75)">
+                    <rect x="0" y="0" width="135" height="85" rx="14" fill={isDarkMode ? "#0F172A" : "#FFFFFF"} stroke="#2563EB" strokeWidth="2" />
+                    <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 121 C 128.732 0 135 6.268 135 14 V 24 H 0 V 14 Z" fill="#2563EB" />
+                    <text x="67.5" y="16" fontFamily="Inter, sans-serif" fontSize="9.5" fontWeight="800" fill="#FFFFFF" textAnchor="middle">DISTRICT DDW HUB</text>
+                    <text x="67.5" y="48" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="800" fill={isDarkMode ? "#FFFFFF" : "#0F172A"} textAnchor="middle">Jaipur Central</text>
+                    <text x="67.5" y="66" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" fill="#059669" textAnchor="middle">Stock: 148,000 Units</text>
+                  </g>
+
+                  {/* Carrier Vehicle Node */}
+                  <g transform="translate(220, 150)">
+                    <rect x="0" y="0" width="140" height="75" rx="14" fill={isDarkMode ? "#0F172A" : "#FFFFFF"} stroke="#059669" strokeWidth="2" />
+                    <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 126 C 133.732 0 140 6.268 140 14 V 24 H 0 V 14 Z" fill="#059669" />
+                    <text x="70" y="16" fontFamily="Inter, sans-serif" fontSize="9.5" fontWeight="800" fill="#FFFFFF" textAnchor="middle">VAN RJ-14-CC-1092</text>
+                    <text x="70" y="44" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="800" fill={isDarkMode ? "#FFFFFF" : "#0F172A"} textAnchor="middle">Temp: 3.8°C (Compliant)</text>
+                    <text x="70" y="61" fontFamily="Inter, sans-serif" fontSize="9.5" fontWeight="700" fill="#059669" textAnchor="middle">● GPS Live Telematics</text>
+                  </g>
+
+                  {/* PHC Destination Node */}
+                  <g transform="translate(385, 245)">
+                    <rect x="0" y="0" width="135" height="85" rx="14" fill={isDarkMode ? "#0F172A" : "#FFFFFF"} stroke="#0D9488" strokeWidth="2" />
+                    <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 121 C 128.732 0 135 6.268 135 14 V 24 H 0 V 14 Z" fill="#0D9488" />
+                    <text x="67.5" y="16" fontFamily="Inter, sans-serif" fontSize="9.5" fontWeight="800" fill="#FFFFFF" textAnchor="middle">RURAL PHC CENTER</text>
+                    <text x="67.5" y="48" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="800" fill={isDarkMode ? "#FFFFFF" : "#0F172A"} textAnchor="middle">PHC Kalyanpur</text>
+                    <text x="67.5" y="66" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" fill="#2563EB" textAnchor="middle">Status: Handover Ready</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* 2.5 HONOURABLE STATE LEADERSHIP & GOVERNANCE */}
+      <section style={{
+        backgroundColor: isDarkMode ? "#0B192C" : "#F8FAFC",
+        padding: "60px 0 70px 0",
+        borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0"
+      }}>
+        <div style={{ maxWidth: "100%", width: "100%", padding: "0 40px" }}>
+          
+          <div style={{ textAlign: "center", marginBottom: "44px" }}>
+            <span style={{
+              backgroundColor: isDarkMode ? "rgba(37, 99, 235, 0.15)" : "#EFF6FF",
+              color: isDarkMode ? "#60A5FA" : "#2563EB",
+              border: isDarkMode ? "1px solid rgba(37, 99, 235, 0.3)" : "1px solid #BFDBFE",
+              padding: "7px 22px",
+              borderRadius: "30px",
+              fontSize: "14px",
+              fontWeight: "700",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px"
+            }}>
+              Leadership & State Governance
+            </span>
+            <h2 style={{ fontSize: "38px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F172A", marginTop: "14px", letterSpacing: "-0.6px" }}>
+              Honourable State Leadership Guiding Healthcare Integrity
+            </h2>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "24px", width: "100%" }}>
+            
+            {[
+              {
+                name: "Shri Narendra Modi",
+                role: "Hon'ble Prime Minister of India",
+                dept: "Government of India",
+                image: "/ChatGPT Image Jul 29, 2026, 02_02_34 PM.png",
+                initials: "PM",
+                color: isDarkMode ? "#60A5FA" : "#2563EB"
+              },
+              {
+                name: "Shri Bhajan Lal Sharma",
+                role: "Hon'ble Chief Minister, Govt. of Rajasthan",
+                dept: "State Governance",
+                image: "/ChatGPT Image Jul 29, 2026, 02_04_44 PM.png",
+                initials: "CM",
+                color: isDarkMode ? "#F59E0B" : "#D97706"
+              },
+              {
+                name: "Shri Jagat Prakash Nadda",
+                role: "Hon'ble Union Minister of Health & Family Welfare",
+                dept: "Ministry of Health",
+                image: "/ChatGPT Image Jul 29, 2026, 02_08_48 PM.png",
+                initials: "HM",
+                color: isDarkMode ? "#34D399" : "#059669"
+              },
+              {
+                name: "Shri Gajendra Singh Khimsar",
+                role: "Hon'ble Minister for Medical & Health Services, Raj.",
+                dept: "Dept. of Medical & Health",
+                image: "/ChatGPT Image Jul 29, 2026, 02_16_57 PM.png",
+                initials: "RM",
+                color: isDarkMode ? "#C084FC" : "#7C3AED"
+              }
+            ].map((item, idx) => (
+              <div
+                key={idx}
+                style={{
+                  backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#FFFFFF",
+                  borderRadius: "22px",
+                  padding: "24px 20px",
+                  boxShadow: isDarkMode ? "0 10px 30px rgba(0, 0, 0, 0.3)" : "0 10px 30px rgba(15, 23, 42, 0.05)",
+                  border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid rgba(226, 232, 240, 0.8)",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  textAlign: "center",
+                  position: "relative",
+                  transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+                  cursor: "pointer"
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = "translateY(-6px)";
+                  e.currentTarget.style.borderColor = item.color;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = "none";
+                  e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(226, 232, 240, 0.8)";
+                }}
+              >
+                <div style={{
+                  width: "115px",
+                  height: "115px",
+                  borderRadius: "50%",
+                  background: `linear-gradient(135deg, ${item.color}25 0%, ${item.color}40 100%)`,
+                  border: `4px solid ${item.color}`,
+                  overflow: "hidden",
+                  marginBottom: "16px",
+                  position: "relative",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center"
+                }}>
+                  <div style={{ fontSize: "30px", fontWeight: "900", color: item.color }}>
+                    {item.initials}
+                  </div>
+
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    loading="eager"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      objectPosition: "top center"
+                    }}
+                    onError={(e) => {
+                      if (e.target.getAttribute('data-tried-fallback') === '1') {
+                        e.target.style.display = 'none';
+                        return;
+                      }
+                      e.target.setAttribute('data-tried-fallback', '1');
+                      if (item.name.includes("Modi")) {
+                        e.target.src = "https://upload.wikimedia.org/wikipedia/commons/c/c4/PM_Modi_2023.jpg";
+                      } else if (item.name.includes("Bhajan")) {
+                        e.target.src = "https://upload.wikimedia.org/wikipedia/commons/4/4b/Bhajan_Lal_Sharma_portrait.jpg";
+                      } else if (item.name.includes("Nadda")) {
+                        e.target.src = "https://upload.wikimedia.org/wikipedia/commons/d/d5/Jagat_Prakash_Nadda_%28cropped%29.jpg";
+                      } else {
+                        e.target.src = "https://upload.wikimedia.org/wikipedia/commons/8/87/Gajendra_Singh_Khimsar.jpg";
+                      }
+                    }}
+                  />
+                </div>
+
+                <div style={{ fontSize: "11px", fontWeight: "800", color: item.color, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>
+                  {item.dept}
+                </div>
+
+                <h3 style={{ fontSize: "17.5px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A", margin: "0 0 6px 0" }}>
+                  {item.name}
+                </h3>
+
+                <p style={{ fontSize: "12.5px", fontWeight: "600", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0 }}>
+                  {item.role}
+                </p>
+
+              </div>
+            ))}
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* 3. STATISTICS SECTION */}
+      <section style={{
+        backgroundColor: isDarkMode ? "#06152B" : "#FFFFFF",
+        padding: "60px 0",
+        borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0"
+      }}>
+        <div style={{ maxWidth: "100%", width: "100%", padding: "0 40px" }}>
+          
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "16px" }}>
+            {statisticsData.map((stat, idx) => (
+              <div
+                key={idx}
+                style={{
+                  backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#F8FAFC",
+                  borderRadius: "20px",
+                  padding: "20px 16px",
+                  border: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.1)" : "1.5px solid #E2E8F0",
+                  textAlign: "center",
+                  transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+                  cursor: "pointer"
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = "translateY(-6px) scale(1.02)";
+                  e.currentTarget.style.borderColor = stat.color;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = "translateY(0) scale(1)";
+                  e.currentTarget.style.borderColor = isDarkMode ? "rgba(255, 255, 255, 0.1)" : "#E2E8F0";
+                }}
+              >
+                <div style={{
+                  width: "36px",
+                  height: "36px",
+                  borderRadius: "10px",
+                  backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "#FFFFFF",
+                  border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 10px auto"
+                }}>
+                  <Icon name={stat.icon} style={{ color: stat.color, width: "18px", height: "18px" }} />
+                </div>
+                <div style={{ fontSize: "22px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A" }}>
+                  <AnimatedCounter
+                    target={stat.target}
+                    suffix={stat.suffix}
+                    decimals={stat.decimals}
+                    isFormatted={stat.isFormatted}
+                  />
+                </div>
+                <div style={{ fontSize: "12px", fontWeight: "700", color: isDarkMode ? "#CBD5E1" : "#334155", marginTop: "2px" }}>
+                  {stat.label}
+                </div>
+                <div style={{ fontSize: "10.5px", color: isDarkMode ? "#94A3B8" : "#64748B", marginTop: "2px" }}>
+                  {stat.sub}
+                </div>
               </div>
             ))}
           </div>
+
         </div>
       </section>
 
-      {/* ------------------ FOOTER ------------------ */}
-      <footer id="contact" className="landing-footer">
-        <div className="footer-top">
-          <div className="footer-brand-column">
-            <div className="footer-logo">
-              <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M24 4L4 14V24C4 35 12.3 43.4 24 46C35.7 43.4 44 35 44 24V14L24 4Z" fill="#2563EB" />
-                <path d="M24 14V34" stroke="white" strokeWidth="5" strokeLinecap="round" />
-                <path d="M14 24H34" stroke="white" strokeWidth="5" strokeLinecap="round" />
-              </svg>
-              <span>ArogyaReach</span>
-            </div>
-            <p>Smart Healthcare Logistics for Rural India • Digital Healthcare Supply Chain.</p>
+      {/* 7. WHY CHOOSE US - FULL WIDTH EXECUTIVE 3-COLUMN LAYOUT */}
+      <section style={{
+        padding: "60px 0",
+        background: isDarkMode
+          ? "radial-gradient(120% 100% at 50% 0%, #0B192C 0%, #06152B 70%, #030C1B 100%)"
+          : "radial-gradient(120% 100% at 50% 0%, #F8FAFC 0%, #F1F5F9 50%, #FFFFFF 100%)",
+        borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        position: "relative",
+        overflow: "hidden"
+      }}>
+        <div style={{ maxWidth: "100%", width: "100%", padding: "0 40px" }}>
+          
+          {/* Header */}
+          <div style={{ textAlign: "center", marginBottom: "40px" }}>
+            <span style={{
+              backgroundColor: isDarkMode ? "rgba(37, 99, 235, 0.15)" : "#EFF6FF",
+              color: isDarkMode ? "#60A5FA" : "#2563EB",
+              border: isDarkMode ? "1px solid rgba(37, 99, 235, 0.3)" : "1px solid #BFDBFE",
+              padding: "6px 18px",
+              borderRadius: "30px",
+              fontSize: "12.5px",
+              fontWeight: "800",
+              letterSpacing: "0.3px"
+            }}>
+              💎 Government-Grade Logistics Excellence
+            </span>
+            <h2 style={{
+              fontSize: "32px",
+              fontWeight: "900",
+              color: isDarkMode ? "#FFFFFF" : "#0F172A",
+              marginTop: "12px",
+              letterSpacing: "-0.7px",
+              marginBottom: "8px"
+            }}>
+              Why Choose SwasthSetu Portal
+            </h2>
+            <p style={{ fontSize: "15px", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0 }}>
+              Empowering healthcare distribution across Rajasthan with AI forecasting, real-time telematics, and zero-wastage FEFO tracking.
+            </p>
           </div>
 
-          <div className="footer-links-grid">
-            <div className="footer-col">
-              <h5>Structure</h5>
-              <a href="#home">Home</a>
-              <a href="#workflow">Workflow</a>
-              <a href="#faq">FAQ</a>
+          {/* FULL WIDTH 3-COLUMN GRID LAYOUT */}
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 420px 1fr",
+            gap: "28px",
+            alignItems: "center",
+            maxWidth: "1350px",
+            margin: "0 auto"
+          }}>
+            
+            {/* LEFT COLUMN: 3 INTERACTIVE FEATURE CARDS */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {[
+                {
+                  id: 0,
+                  title: "Rapid Dispatch SLA",
+                  badge: "< 24h Delivery",
+                  desc: "Medicine delivery SLA under 24 hours across all 33 district warehouses.",
+                  icon: "truck",
+                  color: isDarkMode ? "#60A5FA" : "#2563EB",
+                  bgColor: isDarkMode ? "rgba(37, 99, 235, 0.2)" : "#EFF6FF"
+                },
+                {
+                  id: 1,
+                  title: "Full Stock Visibility",
+                  badge: "99.8% Audit",
+                  desc: "Real-time digital stock ledger connecting RMSCL depots to 2,450+ PHCs.",
+                  icon: "database",
+                  color: isDarkMode ? "#2DD4BF" : "#0D9488",
+                  bgColor: isDarkMode ? "rgba(45, 212, 191, 0.2)" : "#CCFBF1"
+                },
+                {
+                  id: 2,
+                  title: "AI Demand Forecasting",
+                  badge: "90-Day ML Lead",
+                  desc: "Machine learning predicting monsoon disease demand 90 days in advance.",
+                  icon: "cpu",
+                  color: isDarkMode ? "#C084FC" : "#7C3AED",
+                  bgColor: isDarkMode ? "rgba(192, 132, 252, 0.2)" : "#F5F3FF"
+                }
+              ].map((card) => {
+                const isActive = activeWhyNode === card.id;
+                return (
+                  <div
+                    key={card.id}
+                    onClick={() => setActiveWhyNode(card.id)}
+                    onMouseEnter={() => setActiveWhyNode(card.id)}
+                    style={{
+                      backgroundColor: isActive
+                        ? (isDarkMode ? "rgba(30, 41, 59, 0.9)" : "#FFFFFF")
+                        : (isDarkMode ? "rgba(15, 23, 42, 0.65)" : "rgba(255, 255, 255, 0.7)"),
+                      borderRadius: "16px",
+                      padding: "14px 18px",
+                      border: isActive ? `2px solid ${card.color}` : (isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #E2E8F0"),
+                      cursor: "pointer",
+                      transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                      transform: isActive ? "translateX(6px)" : "translateX(0)"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <div style={{
+                          width: "34px",
+                          height: "34px",
+                          borderRadius: "9px",
+                          backgroundColor: card.bgColor,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: card.color
+                        }}>
+                          <Icon name={card.icon} style={{ width: "18px", height: "18px" }} />
+                        </div>
+                        <h4 style={{ fontSize: "15px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A", margin: 0 }}>
+                          {card.title}
+                        </h4>
+                      </div>
+                      <span style={{
+                        backgroundColor: card.bgColor,
+                        color: card.color,
+                        padding: "2px 8px",
+                        borderRadius: "10px",
+                        fontSize: "10.5px",
+                        fontWeight: "800"
+                      }}>
+                        {card.badge}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: "12px", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0, lineHeight: "1.4" }}>
+                      {card.desc}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="footer-col">
-              <h5>Legal</h5>
-              <a href="#">Privacy Policy</a>
-              <a href="#">Terms of Use</a>
-              <a href="#">Audit Records</a>
+            {/* CENTER COLUMN: CIRCULAR ORBIT WIDGET */}
+            <div style={{
+              position: "relative",
+              width: "420px",
+              height: "420px",
+              margin: "0 auto",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}>
+              
+              {/* CONTINUOUSLY ROTATING SATELLITE ORBIT CONTAINER */}
+              <div style={{
+                position: "absolute",
+                width: "320px",
+                height: "320px",
+                borderRadius: "50%",
+                animation: "spinOrbit 28s linear infinite",
+                transformOrigin: "center center"
+              }}>
+                {/* Dashed Circular Orbit Ring */}
+                <div style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: "50%",
+                  border: isDarkMode ? "2px dashed rgba(255, 255, 255, 0.2)" : "2px dashed #CBD5E1"
+                }} />
+
+                {/* 6 ORBIT NODES POSITIONED ALONG THE ROTATING CIRCLE */}
+                {[
+                  { index: 0, angle: -90, icon: 'truck', color: isDarkMode ? '#60A5FA' : '#2563EB' },
+                  { index: 1, angle: -30, icon: 'database', color: isDarkMode ? '#2DD4BF' : '#0D9488' },
+                  { index: 2, angle: 30, icon: 'cpu', color: isDarkMode ? '#C084FC' : '#7C3AED' },
+                  { index: 3, angle: 90, icon: 'shield-check', color: isDarkMode ? '#34D399' : '#059669' },
+                  { index: 4, angle: 150, icon: 'activity', color: isDarkMode ? '#F59E0B' : '#D97706' },
+                  { index: 5, angle: 210, icon: 'wifi-off', color: isDarkMode ? '#F87171' : '#E11D48' }
+                ].map((node) => {
+                  const isActive = activeWhyNode === node.index;
+                  const rad = (node.angle * Math.PI) / 180;
+                  const radius = 160; // 320px circle radius
+                  const x = 160 + radius * Math.cos(rad);
+                  const y = 160 + radius * Math.sin(rad);
+
+                  return (
+                    <div
+                      key={node.index}
+                      onClick={() => setActiveWhyNode(node.index)}
+                      onMouseEnter={() => setActiveWhyNode(node.index)}
+                      style={{
+                        position: "absolute",
+                        top: `${y}px`,
+                        left: `${x}px`,
+                        transform: "translate(-50%, -50%)",
+                        width: isActive ? "56px" : "46px",
+                        height: isActive ? "56px" : "46px",
+                        borderRadius: "50%",
+                        backgroundColor: isActive ? node.color : (isDarkMode ? "#0F172A" : "#FFFFFF"),
+                        border: isActive ? `3px solid #FFFFFF` : `2px solid ${node.color}`,
+                        color: isActive ? "#FFFFFF" : node.color,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        zIndex: 20,
+                        boxShadow: isActive 
+                          ? `0 0 24px ${node.color}`
+                          : (isDarkMode ? "0 4px 12px rgba(0, 0, 0, 0.4)" : "0 4px 12px rgba(0, 0, 0, 0.08)"),
+                        transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
+                      }}
+                    >
+                      {/* Counter-rotate inner icon so it stays upright while orbit spins */}
+                      <div style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        animation: "counterSpinOrbit 28s linear infinite"
+                      }}>
+                        <Icon
+                          name={node.icon}
+                          style={{
+                            width: isActive ? "22px" : "18px",
+                            height: isActive ? "22px" : "18px",
+                            color: isActive ? "#FFFFFF" : node.color,
+                            transition: "all 0.3s ease"
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* CENTER DETAILS CARD */}
+              <div style={{
+                position: "absolute",
+                width: "235px",
+                height: "235px",
+                borderRadius: "50%",
+                backgroundColor: isDarkMode ? "#0F172A" : "#FFFFFF",
+                border: `2px solid ${[
+                  '#60A5FA', '#2DD4BF', '#C084FC', '#34D399', '#F59E0B', '#F87171'
+                ][activeWhyNode]}`,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "20px 16px",
+                textAlign: "center",
+                zIndex: 30,
+                boxShadow: isDarkMode ? "0 15px 35px rgba(0, 0, 0, 0.5)" : "0 10px 30px rgba(0, 0, 0, 0.08)",
+                transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)"
+              }}>
+                
+                {/* Pillar Category Badge */}
+                <span style={{
+                  backgroundColor: [
+                    'rgba(96, 165, 250, 0.2)', 'rgba(45, 212, 191, 0.2)', 'rgba(192, 132, 252, 0.2)',
+                    'rgba(52, 211, 153, 0.2)', 'rgba(245, 158, 11, 0.2)', 'rgba(248, 113, 113, 0.2)'
+                  ][activeWhyNode],
+                  color: [
+                    '#60A5FA', '#2DD4BF', '#C084FC', '#34D399', '#FBBF24', '#F87171'
+                  ][activeWhyNode],
+                  padding: "3px 10px",
+                  borderRadius: "12px",
+                  fontSize: "10px",
+                  fontWeight: "800",
+                  letterSpacing: "0.3px",
+                  marginBottom: "6px",
+                  textTransform: "uppercase"
+                }}>
+                  {[
+                    '⚡ SLA DISPATCH',
+                    '👁️ REAL-TIME AUDIT',
+                    '🧠 ML FORECASTING',
+                    '🛡️ FEFO SAFEGUARD',
+                    '🌡️ COLD-CHAIN TELEMATICS',
+                    '📶 OFFLINE SYNC'
+                  ][activeWhyNode]}
+                </span>
+
+                {/* Title */}
+                <h3 style={{
+                  fontSize: "16px",
+                  fontWeight: "900",
+                  color: isDarkMode ? "#FFFFFF" : "#0F172A",
+                  marginBottom: "4px",
+                  lineHeight: "1.2"
+                }}>
+                  {[
+                    'Rapid Dispatch SLA',
+                    'Full Stock Visibility',
+                    'AI Demand Forecasting',
+                    'Zero-Wastage FEFO Audit',
+                    'Cold-Chain Telematics',
+                    'Offline-First Reliability'
+                  ][activeWhyNode]}
+                </h3>
+
+                {/* Description */}
+                <p style={{
+                  fontSize: "11px",
+                  color: isDarkMode ? "#CBD5E1" : "#475569",
+                  lineHeight: "1.35",
+                  margin: 0,
+                  fontWeight: "500",
+                  maxWidth: "190px"
+                }}>
+                  {[
+                    'SLA reduced under 24 hrs for 33 District Warehouses.',
+                    'Live stock tracking from RMSCL to 2,450+ PHCs.',
+                    'Predicting disease demand spikes 90 days ahead.',
+                    'Near-expiry stock automatically rerouted.',
+                    'Real-time 2°C–8°C thermal & GPS telemetry.',
+                    'Seamless offline transactions sync when online.'
+                  ][activeWhyNode]}
+                </p>
+
+                {/* Key Metric Pill */}
+                <div style={{
+                  marginTop: "8px",
+                  backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "#F8FAFC",
+                  border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.14)" : "1px solid #E2E8F0",
+                  padding: "3px 10px",
+                  borderRadius: "10px",
+                  fontSize: "10.5px",
+                  fontWeight: "800",
+                  color: isDarkMode ? "#FFFFFF" : "#0F172A"
+                }}>
+                  {[
+                    '⚡ SLA: < 24 Hours',
+                    '📊 99.8% Digital Audit',
+                    '🤖 90-Day ML Lead',
+                    '🛡️ 0% Expiration Waste',
+                    '🌡️ 2°C–8°C Monitored',
+                    '📶 100% Offline Active'
+                  ][activeWhyNode]}
+                </div>
+              </div>
+
+            </div>
+
+            {/* RIGHT COLUMN: 3 INTERACTIVE FEATURE CARDS */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {[
+                {
+                  id: 3,
+                  title: "Zero-Wastage FEFO Audit",
+                  badge: "0% Expiry Waste",
+                  desc: "Automated transfer of near-expiry batches to high-demand PHCs.",
+                  icon: "shield-check",
+                  color: isDarkMode ? "#34D399" : "#059669",
+                  bgColor: isDarkMode ? "rgba(52, 211, 153, 0.2)" : "#ECFDF5"
+                },
+                {
+                  id: 4,
+                  title: "Cold-Chain Telematics",
+                  badge: "2°C–8°C Sensors",
+                  desc: "Live thermal sensor & GPS telemetry tracking for vaccine consignments.",
+                  icon: "activity",
+                  color: isDarkMode ? "#F59E0B" : "#D97706",
+                  bgColor: isDarkMode ? "rgba(245, 158, 11, 0.2)" : "#FFFBEB"
+                },
+                {
+                  id: 5,
+                  title: "Offline-First Reliability",
+                  badge: "100% Offline",
+                  desc: "Offline sync engine allowing remote PHCs to record transactions seamlessly.",
+                  icon: "wifi-off",
+                  color: isDarkMode ? "#F87171" : "#E11D48",
+                  bgColor: isDarkMode ? "rgba(248, 113, 113, 0.2)" : "#FFE4E6"
+                }
+              ].map((card) => {
+                const isActive = activeWhyNode === card.id;
+                return (
+                  <div
+                    key={card.id}
+                    onClick={() => setActiveWhyNode(card.id)}
+                    onMouseEnter={() => setActiveWhyNode(card.id)}
+                    style={{
+                      backgroundColor: isActive
+                        ? (isDarkMode ? "rgba(30, 41, 59, 0.9)" : "#FFFFFF")
+                        : (isDarkMode ? "rgba(15, 23, 42, 0.65)" : "rgba(255, 255, 255, 0.7)"),
+                      borderRadius: "16px",
+                      padding: "14px 18px",
+                      border: isActive ? `2px solid ${card.color}` : (isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #E2E8F0"),
+                      cursor: "pointer",
+                      transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                      transform: isActive ? "translateX(-6px)" : "translateX(0)"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <div style={{
+                          width: "34px",
+                          height: "34px",
+                          borderRadius: "9px",
+                          backgroundColor: card.bgColor,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: card.color
+                        }}>
+                          <Icon name={card.icon} style={{ width: "18px", height: "18px" }} />
+                        </div>
+                        <h4 style={{ fontSize: "15px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A", margin: 0 }}>
+                          {card.title}
+                        </h4>
+                      </div>
+                      <span style={{
+                        backgroundColor: card.bgColor,
+                        color: card.color,
+                        padding: "2px 8px",
+                        borderRadius: "10px",
+                        fontSize: "10.5px",
+                        fontWeight: "800"
+                      }}>
+                        {card.badge}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: "12px", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0, lineHeight: "1.4" }}>
+                      {card.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* 9.5 OUR IMPORTANT GOVERNMENT LINKS - INFINITE MOVING TICKER */}
+      <section style={{
+        backgroundColor: isDarkMode ? "#0B192C" : "#F3F6FB",
+        padding: "40px 0",
+        borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid #E2E8F0",
+        position: "relative",
+        overflow: "hidden"
+      }}>
+        <style>{`
+          @keyframes govTickerScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+          }
+          .gov-ticker-track:hover {
+            animation-play-state: paused !important;
+          }
+        `}</style>
+
+        <div style={{ maxWidth: "100%", width: "100%" }}>
+          
+          <div style={{ textAlign: "center", marginBottom: "24px", padding: "0 40px" }}>
+            <h3 style={{
+              fontSize: "24px",
+              fontWeight: "700",
+              color: isDarkMode ? "#60A5FA" : "#1E3A8A",
+              margin: 0,
+              letterSpacing: "-0.3px"
+            }}>
+              Our Important Links
+            </h3>
+          </div>
+
+          {/* INFINITE SCROLLING TICKER CONTAINER */}
+          <div style={{
+            position: "relative",
+            width: "100%",
+            overflow: "hidden",
+            padding: "8px 0"
+          }}>
+            
+            {/* Left & Right Smooth Fade Gradients */}
+            <div style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: "100px",
+              background: `linear-gradient(to right, ${isDarkMode ? "#0B192C" : "#F3F6FB"} 0%, transparent 100%)`,
+              zIndex: 10,
+              pointerEvents: "none"
+            }} />
+            <div style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: "100px",
+              background: `linear-gradient(to left, ${isDarkMode ? "#0B192C" : "#F3F6FB"} 0%, transparent 100%)`,
+              zIndex: 10,
+              pointerEvents: "none"
+            }} />
+
+            {/* Moving Track */}
+            <div
+              className="gov-ticker-track"
+              style={{
+                display: "flex",
+                gap: "20px",
+                width: "max-content",
+                animation: "govTickerScroll 28s linear infinite"
+              }}
+            >
+              {[1, 2].map((loop) => (
+                <React.Fragment key={loop}>
+                  {/* 1. Digital India */}
+                  <div
+                    onClick={() => triggerToast("Digital India", "Redirecting to official Digital India portal.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <svg width="28" height="36" viewBox="0 0 30 40" fill="none">
+                        <path d="M5 25 C10 10, 20 10, 25 22 C22 35, 12 35, 5 25 Z" fill="#FF9933" />
+                        <path d="M8 26 C12 16, 18 16, 22 25 C19 32, 13 32, 8 26 Z" fill="#FFFFFF" />
+                        <circle cx="15" cy="22" r="2.5" fill="#000080" />
+                        <path d="M12 28 C15 22, 22 22, 25 32 C20 38, 15 38, 12 28 Z" fill="#138808" />
+                        <circle cx="15" cy="7" r="3.5" fill="#00A8E8" />
+                      </svg>
+                      <div style={{ textAlign: "left" }}>
+                        <div style={{ fontSize: "14px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F2942", lineHeight: "1.1" }}>Digital India</div>
+                        <div style={{ fontSize: "8px", color: isDarkMode ? "#94A3B8" : "#64748B", fontWeight: "600", marginTop: "2px" }}>Power To Empower</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. PM GatiShakti */}
+                  <div
+                    onClick={() => triggerToast("PM GatiShakti", "Redirecting to PM GatiShakti National Master Plan portal.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: "14px", fontWeight: "900", lineHeight: "1" }}>
+                        <span style={{ color: isDarkMode ? "#60A5FA" : "#1D4ED8" }}>PM, </span>
+                        <span style={{ color: isDarkMode ? "#93C5FD" : "#1E3A8A" }}>Gati</span>
+                        <span style={{ color: "#EA580C" }}>Shakti</span>
+                      </div>
+                      <div style={{ fontSize: "7.5px", color: isDarkMode ? "#94A3B8" : "#475569", fontWeight: "600", marginTop: "3px", lineHeight: "1.2" }}>
+                        National Master Plan for<br />Multi-Modal Connectivity
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. MyGov */}
+                  <div
+                    onClick={() => triggerToast("MyGov", "Redirecting to MyGov (मेरी सरकार) portal.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: "17px", fontWeight: "900", lineHeight: "1" }}>
+                        <span style={{ color: isDarkMode ? "#34D399" : "#10B981" }}>my</span>
+                        <span style={{ color: "#F97316", textTransform: "uppercase" }}>GOV</span>
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: isDarkMode ? "#60A5FA" : "#3B82F6", fontWeight: "700", marginTop: "3px" }}>
+                        मेरी सरकार
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4. Data.gov.in */}
+                  <div
+                    onClick={() => triggerToast("data.gov.in", "Redirecting to Open Government Data Platform India.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: "15px", fontWeight: "900", color: isDarkMode ? "#60A5FA" : "#1E3A8A", lineHeight: "1" }}>
+                        data.gov<span style={{ backgroundColor: "#F97316", color: "#FFFFFF", padding: "1px 6px", borderRadius: "10px", marginLeft: "2px", fontSize: "11px" }}>in</span>
+                      </div>
+                      <div style={{ fontSize: "8px", color: isDarkMode ? "#94A3B8" : "#64748B", fontWeight: "600", marginTop: "4px" }}>
+                        Open Government Data (OGD) Platform India
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. India.gov.in */}
+                  <div
+                    onClick={() => triggerToast("india.gov.in", "Redirecting to National Portal of India.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: "16px", fontWeight: "900", color: isDarkMode ? "#C084FC" : "#9333EA", lineHeight: "1" }}>
+                        india<span style={{ color: isDarkMode ? "#E9D5FF" : "#7E22CE" }}>.gov.in</span>
+                      </div>
+                      <div style={{ fontSize: "8.5px", color: isDarkMode ? "#94A3B8" : "#64748B", fontWeight: "600", marginTop: "3px" }}>
+                        the national portal of india
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 6. Make In India */}
+                  <div
+                    onClick={() => triggerToast("Make in India", "Redirecting to Make in India initiative portal.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <svg width="34" height="24" viewBox="0 0 40 28" fill={isDarkMode ? "#F8FAFC" : "#1E293B"}>
+                        <path d="M2 14 Q 8 6, 16 10 Q 24 4, 34 10 Q 38 14, 36 20 Q 28 26, 18 24 Q 8 26, 2 14 Z" opacity="0.9" />
+                        <circle cx="10" cy="14" r="3" fill={isDarkMode ? "#0B192C" : "#FFFFFF"} />
+                        <circle cx="20" cy="14" r="3" fill={isDarkMode ? "#0B192C" : "#FFFFFF"} />
+                        <circle cx="30" cy="14" r="3" fill={isDarkMode ? "#0B192C" : "#FFFFFF"} />
+                      </svg>
+                      <div style={{ fontSize: "12px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F172A", textTransform: "uppercase", letterSpacing: "0.2px" }}>
+                        Make In India
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 7. Ministry of Ayush */}
+                  <div
+                    onClick={() => triggerToast("Ministry of Ayush", "Redirecting to Ministry of Ayush portal.", "info")}
+                    style={{
+                      backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.85)" : "#FFFFFF",
+                      borderRadius: "14px",
+                      padding: "12px 24px",
+                      border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid #E2E8F0",
+                      boxShadow: isDarkMode ? "0 4px 14px rgba(0, 0, 0, 0.3)" : "0 4px 14px rgba(0, 0, 0, 0.05)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: "76px",
+                      minWidth: "210px",
+                      cursor: "pointer",
+                      transition: "all 0.25s ease"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <div style={{ fontSize: "18px" }}>🏛️</div>
+                      <div style={{ textAlign: "left" }}>
+                        <div style={{ fontSize: "11px", fontWeight: "900", color: "#F97316" }}>आयुष मंत्रालय</div>
+                        <div style={{ fontSize: "9.5px", fontWeight: "800", color: isDarkMode ? "#FDBA74" : "#EA580C" }}>Ministry of Ayush</div>
+                      </div>
+                    </div>
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* 10. ULTRA-PREMIUM GOVERNMENT FOOTER */}
+      <Footer
+        isDarkMode={isDarkMode}
+        onBackToHome={() => handleSmoothScroll(null, 'hero')}
+        onAboutClick={onAboutClick}
+        onActsClick={onActsClick}
+        onContactClick={onContactClick}
+        onUserManualClick={onUserManualClick}
+        triggerToast={triggerToast}
+      />
+
+      {/* 8. ACTS & RULES MODAL */}
+      {showActsModal && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: isDarkMode ? "rgba(3, 12, 27, 0.85)" : "rgba(15, 23, 42, 0.65)",
+          backdropFilter: "blur(12px)",
+          zIndex: 2000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setShowActsModal(false)}>
+          <div style={{
+            backgroundColor: isDarkMode ? "#0F172A" : "#FFFFFF",
+            borderRadius: "24px",
+            maxWidth: "680px",
+            width: "100%",
+            padding: "32px",
+            boxShadow: isDarkMode ? "0 25px 60px -15px rgba(0, 0, 0, 0.7)" : "0 25px 60px -15px rgba(0, 0, 0, 0.3)",
+            border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.14)" : "1px solid #E2E8F0",
+            position: "relative"
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <div style={{ backgroundColor: isDarkMode ? "rgba(37, 99, 235, 0.2)" : "#EFF6FF", padding: "10px", borderRadius: "16px", border: isDarkMode ? "1px solid rgba(37, 99, 235, 0.4)" : "1px solid #DBEAFE" }}>
+                  <Icon name="file-text" style={{ width: "24px", height: "24px", color: isDarkMode ? "#60A5FA" : "#2563EB" }} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: "20px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F172A", margin: 0 }}>Government Acts, Rules & Directives</h3>
+                  <p style={{ fontSize: "12.5px", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0, fontWeight: "600" }}>Govt. of Rajasthan • Department of Medical, Health & Family Welfare</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowActsModal(false)}
+                style={{ backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.1)" : "#F1F5F9", border: "none", width: "32px", height: "32px", borderRadius: "50%", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+              >
+                <Icon name="x" style={{ width: "16px", height: "16px", color: isDarkMode ? "#CBD5E1" : "#64748B" }} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxHeight: "400px", overflowY: "auto", paddingRight: "4px" }}>
+              {[
+                { title: "RMSCL Procurement & Rate Contract Rules 2026", desc: "Statutory rules governing transparent essential drug tenders, batch lab testing, and supplier SLA enforcement across Rajasthan.", tag: "Gazette Notification", icon: "shield-check", color: isDarkMode ? "#60A5FA" : "#2563EB" },
+                { title: "Drugs & Cosmetics Act 1940 - FEFO Standard", desc: "Mandatory First-Expiry-First-Out warehousing mandate prohibiting distribution of drugs within 90 days of expiration.", tag: "Central Act", icon: "box", color: isDarkMode ? "#34D399" : "#059669" },
+                { title: "National Free Drug Service Initiative (NFDSI)", desc: "Operational directives providing 100% free essential medicines and surgical items to all PHCs, CHCs, and District Hospitals.", tag: "State Policy", icon: "award", color: isDarkMode ? "#C084FC" : "#7C3AED" },
+                { title: "Cold-Chain Telematics Regulations 2026", desc: "Mandatory IoT temperature telemetry (2°C to 8°C) logging for all vaccine transport vehicles operating in last-mile routes.", tag: "Compliance", icon: "cpu", color: isDarkMode ? "#F59E0B" : "#D97706" }
+              ].map((rule, idx) => (
+                <div key={idx} style={{ backgroundColor: isDarkMode ? "rgba(30, 41, 59, 0.7)" : "#F8FAFC", padding: "16px", borderRadius: "16px", border: isDarkMode ? "1.5px solid rgba(255, 255, 255, 0.1)" : "1.5px solid #E2E8F0" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "10.5px", fontWeight: "900", color: rule.color, backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.8)" : "#FFFFFF", padding: "3px 10px", borderRadius: "12px", border: `1px solid ${rule.color}40` }}>
+                      {rule.tag}
+                    </span>
+                    <button
+                      onClick={() => triggerToast("Acts & Rules", `Downloading PDF: ${rule.title}...`, "success")}
+                      style={{ backgroundColor: "transparent", border: "none", color: isDarkMode ? "#60A5FA" : "#2563EB", fontSize: "12px", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                    >
+                      <Icon name="download" style={{ width: "13px", height: "13px" }} /> PDF
+                    </button>
+                  </div>
+                  <div style={{ fontSize: "14.5px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A", marginBottom: "4px" }}>{rule.title}</div>
+                  <div style={{ fontSize: "12.5px", color: isDarkMode ? "#CBD5E1" : "#475569", lineHeight: "1.5" }}>{rule.desc}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #E2E8F0", marginTop: "20px", paddingTop: "16px", display: "flex", justifyContent: "flex-end" }}>
+              <button
+                onClick={() => setShowActsModal(false)}
+                style={{ backgroundColor: "#2563EB", color: "#FFFFFF", border: "none", padding: "9px 22px", borderRadius: "16px", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
-        
-        <div className="footer-bottom">
-          <p>© 2026 ArogyaReach • Under National Health Mission Initiative.</p>
-          <div className="footer-socials">
-            <Icon name="globe" />
-            <Icon name="activity" />
-            <Icon name="shield-check" />
+      )}
+
+      {/* 9. HELP (USER MANUAL) MODAL */}
+      {showHelpModal && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: isDarkMode ? "rgba(3, 12, 27, 0.85)" : "rgba(15, 23, 42, 0.65)",
+          backdropFilter: "blur(12px)",
+          zIndex: 2000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setShowHelpModal(false)}>
+          <div style={{
+            backgroundColor: isDarkMode ? "#0F172A" : "#FFFFFF",
+            borderRadius: "24px",
+            maxWidth: "680px",
+            width: "100%",
+            padding: "32px",
+            boxShadow: isDarkMode ? "0 25px 60px -15px rgba(0, 0, 0, 0.7)" : "0 25px 60px -15px rgba(0, 0, 0, 0.3)",
+            border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.14)" : "1px solid #E2E8F0",
+            position: "relative"
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <div style={{ backgroundColor: isDarkMode ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5", padding: "10px", borderRadius: "16px", border: isDarkMode ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid #A7F3D0" }}>
+                  <Icon name="book-open" style={{ width: "24px", height: "24px", color: isDarkMode ? "#34D399" : "#059669" }} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: "20px", fontWeight: "900", color: isDarkMode ? "#FFFFFF" : "#0F172A", margin: 0 }}>SwasthSetu User Manual & SOP</h3>
+                  <p style={{ fontSize: "12.5px", color: isDarkMode ? "#94A3B8" : "#64748B", margin: 0, fontWeight: "600" }}>System User Guide v2.4 • RMSCL Healthcare Portal</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowHelpModal(false)}
+                style={{ backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.1)" : "#F1F5F9", border: "none", width: "32px", height: "32px", borderRadius: "50%", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+              >
+                <Icon name="x" style={{ width: "16px", height: "16px", color: isDarkMode ? "#CBD5E1" : "#64748B" }} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "20px" }}>
+              <div style={{ backgroundColor: isDarkMode ? "rgba(13, 148, 136, 0.15)" : "#F0FDFA", padding: "18px", borderRadius: "18px", border: isDarkMode ? "1.5px solid rgba(13, 148, 136, 0.3)" : "1.5px solid #CCFBF1" }}>
+                <div style={{ fontSize: "14px", fontWeight: "800", color: isDarkMode ? "#2DD4BF" : "#0F766E", marginBottom: "6px" }}>📖 Official User Guide (PDF)</div>
+                <div style={{ fontSize: "12px", color: isDarkMode ? "#CBD5E1" : "#334155", lineHeight: "1.5", marginBottom: "12px" }}>
+                  Complete 48-page manual covering indent creation, QR Proof-of-Delivery scanning, and FEFO stock redistribution.
+                </div>
+                <button
+                  onClick={() => triggerToast("User Manual", "Downloading SwasthSetu_User_Manual_v2.4.pdf...", "success")}
+                  style={{ backgroundColor: "#0D9488", color: "#FFFFFF", border: "none", padding: "8px 16px", borderRadius: "12px", fontSize: "12px", fontWeight: "700", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                >
+                  <Icon name="download" style={{ width: "14px", height: "14px" }} /> Download Guide PDF
+                </button>
+              </div>
+
+              <div style={{ backgroundColor: isDarkMode ? "rgba(37, 99, 235, 0.15)" : "#EFF6FF", padding: "18px", borderRadius: "18px", border: isDarkMode ? "1.5px solid rgba(37, 99, 235, 0.3)" : "1.5px solid #BFDBFE" }}>
+                <div style={{ fontSize: "14px", fontWeight: "800", color: isDarkMode ? "#60A5FA" : "#1E40AF", marginBottom: "6px" }}>🎥 Interactive Video Tutorial</div>
+                <div style={{ fontSize: "12px", color: isDarkMode ? "#CBD5E1" : "#334155", lineHeight: "1.5", marginBottom: "12px" }}>
+                  Quick 4-minute video walk-through demonstrating live telematics tracking and PHC offline synchronization.
+                </div>
+                <button
+                  onClick={() => triggerToast("Video Tutorial", "Opening interactive training portal video...", "info")}
+                  style={{ backgroundColor: "#2563EB", color: "#FFFFFF", border: "none", padding: "8px 16px", borderRadius: "12px", fontSize: "12px", fontWeight: "700", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                >
+                  <Icon name="external-link" style={{ width: "14px", height: "14px" }} /> Watch Video SOP
+                </button>
+              </div>
+            </div>
+
+            <div style={{ backgroundColor: isDarkMode ? "rgba(30, 41, 59, 0.8)" : "#F8FAFC", padding: "14px 18px", borderRadius: "16px", border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <Icon name="phone" style={{ width: "18px", height: "18px", color: isDarkMode ? "#60A5FA" : "#2563EB" }} />
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: "800", color: isDarkMode ? "#FFFFFF" : "#0F172A" }}>24/7 Logistics Help Desk</div>
+                  <div style={{ fontSize: "11px", color: isDarkMode ? "#94A3B8" : "#64748B" }}>Toll-Free: 1800-180-6127 • helpdesk-swasthsetu@rajasthan.gov.in</div>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowHelpModal(false)}
+                style={{ backgroundColor: "#2563EB", color: "#FFFFFF", border: "none", padding: "8px 18px", borderRadius: "14px", fontSize: "12.5px", fontWeight: "700", cursor: "pointer" }}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
-      </footer>
+      )}
 
     </div>
   );
